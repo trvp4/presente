@@ -85,24 +85,37 @@ export function verificar(d: Dados): Verificacao[] {
   return v
 }
 
-export type AchadoAtual = { id: string; estado: string; origem: string; verificacao: string | null }
+export type AchadoAtual = {
+  id: string; estado: string; origem: string; verificacao: string | null
+  titulo?: string; detalhe?: string | null; acao?: string | null; gravidade?: string
+}
 export type AchadoNovo = Achado & { id: string; verificacao: string }
 
-/** Abre um achado por verificação com problema (sem duplicar nem reabrir o ignorado) e resolve os que voltaram ao normal. */
+/**
+ * Abre um achado por verificação com problema (sem duplicar nem reabrir o ignorado), atualiza o texto do que
+ * continua aberto quando a situação muda (ex.: de 2 para 1 lista) e resolve os que voltaram ao normal.
+ */
 export function planoDeAchados(verificacoes: Verificacao[], atuais: AchadoAtual[]) {
   const porId = new Map(atuais.map(a => [a.id, a]))
   const abrir: AchadoNovo[] = []
+  const atualizar: (Achado & { id: string })[] = []
   for (const v of verificacoes) {
     if (!v.achado) continue
     const id = `ACH-${v.chave}`, atual = porId.get(id)
-    if (atual && atual.estado !== 'resolvido') continue // aberto, aguardando ou ignorado: fica como está
+    if (atual && (atual.estado === 'aberto' || atual.estado === 'aguarda_voce')) {
+      const a = v.achado
+      if (atual.titulo !== a.titulo || (atual.detalhe ?? '') !== a.detalhe || (atual.acao ?? '') !== a.acao || atual.gravidade !== a.gravidade)
+        atualizar.push({ ...a, id })
+      continue
+    }
+    if (atual && atual.estado !== 'resolvido') continue // ignorado: fica como está
     abrir.push({ ...v.achado, id, verificacao: v.chave })
   }
   const comProblema = new Set(verificacoes.filter(v => v.achado).map(v => v.chave))
   const resolver = atuais
     .filter(a => a.origem === 'verificacao' && (a.estado === 'aberto' || a.estado === 'aguarda_voce') && a.verificacao && !comProblema.has(a.verificacao))
     .map(a => a.id)
-  return { abrir, resolver }
+  return { abrir, atualizar, resolver }
 }
 
 // Agente diário (rotina na nuvem): cada correção proposta fica num ramo agente/… do GitHub, nunca no main.

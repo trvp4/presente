@@ -81,6 +81,20 @@ describe('Saúde do sistema · achados', () => {
     expect(planoDeAchados(verificar(base()), abertos).resolver).toEqual(['ACH-backup'])
   })
 
+  it('achado aberto acompanha a verificação: quando a situação muda, o texto é atualizado', () => {
+    const duas = verificar(base({ listas: [lista({ id: 'a', title: 'Formação A', date: '2026-08-07', pdf_sent_at: null }), lista({ id: 'b', title: 'Formação B', date: '2026-11-12', pdf_sent_at: null })] }))
+    const uma = verificar(base({ listas: [lista({ id: 'a', title: 'Formação A', date: '2026-08-07', pdf_sent_at: null })] }))
+    const abertoComDuas = { ...planoDeAchados(duas, []).abrir[0], estado: 'aberto', origem: 'verificacao' }
+    expect(abertoComDuas.titulo).toContain('2 listas')
+
+    const p = planoDeAchados(uma, [abertoComDuas])
+    expect(p.abrir).toEqual([])
+    expect(p.atualizar).toHaveLength(1)
+    expect(p.atualizar[0]).toMatchObject({ id: 'ACH-documentos', titulo: '1 lista encerrada há mais de 7 dias sem documento enviado', detalhe: 'Formação A (07/08/2026)' })
+    // sem mudança, não regrava
+    expect(planoDeAchados(uma, [{ ...abertoComDuas, ...p.atualizar[0] }]).atualizar).toEqual([])
+  })
+
   it('não reabre o que a Equipe ignorou e não mexe nos achados do agente', () => {
     const comProblema = verificar(base({ ultimoBackup: null }))
     expect(planoDeAchados(comProblema, [{ id: 'ACH-backup', estado: 'ignorado', origem: 'verificacao', verificacao: 'backup' }]).abrir).toEqual([])

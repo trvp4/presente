@@ -50,14 +50,18 @@ export async function coletar(admin: SupabaseClient, origem: 'agendada' | 'manua
   const { error } = await admin.from('saude_rodadas').insert({ origem, ms_banco: ms, resultado })
   if (error) console.error(`saúde: conferência não gravada: ${error.message}`)
 
-  const { data: atuais } = await admin.from('achados').select('id, estado, origem, verificacao')
-  const { abrir, resolver } = planoDeAchados(verificacoes, atuais ?? [])
+  const { data: atuais } = await admin.from('achados').select('id, estado, origem, verificacao, titulo, detalhe, acao, gravidade')
+  const { abrir, atualizar, resolver } = planoDeAchados(verificacoes, atuais ?? [])
   const quando = agora.toISOString()
   if (abrir.length) {
     const { error: e } = await admin.from('achados').upsert(abrir.map(a => ({
       ...a, estado: 'aberto', origem: 'verificacao', criado_em: quando, atualizado_em: quando, resolvido_em: null, resolvido_por: null,
     })))
     if (e) console.error(`saúde: achados não abertos: ${e.message}`)
+  }
+  for (const { id, ...texto } of atualizar) {
+    const { error: e } = await admin.from('achados').update({ ...texto, atualizado_em: quando }).eq('id', id)
+    if (e) console.error(`saúde: achado ${id} não atualizado: ${e.message}`)
   }
   if (resolver.length) {
     const { error: e } = await admin.from('achados').update({ estado: 'resolvido', resolvido_em: quando, resolvido_por: 'verificação automática', atualizado_em: quando }).in('id', resolver)
