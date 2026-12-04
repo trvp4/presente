@@ -116,6 +116,7 @@ _Avoid_: Período, rodada
 
 **Obrigação**:
 O dever de um Vínculo responder num Ciclo; fica pendente, respondida, em revisão, dispensada ou fora do ciclo.
+Se a escola tem Formação do Espaço de Leitura no Plano de capacitações, só há Obrigação a partir do mês em que a formação foi realizada; antes disso ela aguarda a formação. Sensibilização não conta. Sem formação no Plano, vale o início do Vínculo.
 _Avoid_: Tarefa, cobrança
 
 **Resposta mensal**:

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { paraRegras, linhasFechamento, cicloPadrao, obrigacoesAbertas, escolaDaLista } from '@/lib/espacos/banco'
-import { processar } from '@/lib/espacos/regras'
+import { processar, type Registro } from '@/lib/espacos/regras'
 import { montarRelatorioPatrocinador, textoRelatorio } from '@/lib/espacos/relatorio'
 
 // Linhas como o Supabase devolve (uuid, null, timestamptz em texto)
@@ -41,6 +41,29 @@ describe('Espaços de Leitura · banco → regras', () => {
     l.projects[0].archived = true
     const r = processar(paraRegras(l), new Date('2026-09-10T12:00:00Z'))
     expect(r.obrigacoes.every(o => o.situacao === 'fora do ciclo' || o.situacao === 'dispensada')).toBe(true)
+  })
+
+  it('escola com formação no Plano só é cobrada a partir do mês da formação realizada', () => {
+    const l = { ...linhas(), respostas: [], dispensas: [], contatos: [],
+      ciclos: [{ id: '2026-10', prazo: null, situacao: 'aberto' }, { id: '2026-11', prazo: null, situacao: 'aberto' }],
+      plano: <Registro[]>[
+        // s1: formação feita em 03/11 → cobrada só em novembro
+        { school_id: 's1', project_id: 'p1', tipo: 'Formação Espaço de Leitura', situacao: 'realizada', data_prevista: '2026-11-03', data_realizada: null },
+        // s2: formação marcada para dezembro (sensibilização feita não conta) → não é cobrada ainda
+        { school_id: 's2', project_id: 'p1', tipo: 'Formação Espaço de Leitura', situacao: 'planejada', data_prevista: '2026-12-07', data_realizada: null },
+        { school_id: 's2', project_id: 'p1', tipo: 'Sensibilização Pedagógica', situacao: 'realizada', data_prevista: '2026-07-15', data_realizada: '2026-07-15' },
+        // s3: só uma formação cancelada → vale o início do vínculo, como antes
+        { school_id: 's3', project_id: 'p1', tipo: 'Formação Espaço de Leitura', situacao: 'cancelada', data_prevista: '2026-09-01', data_realizada: null },
+      ] }
+    const r = processar(paraRegras(l), new Date('2026-11-20T12:00:00Z'))
+    const sit = (ciclo: string) => Object.fromEntries(r.obrigacoes.filter(o => o.ciclo_id === ciclo).map(o => [o.vinculo_id, o.situacao]))
+    expect(sit('2026-10')).toEqual({ v3: 'pendente' })
+    expect(sit('2026-11')).toEqual({ v1: 'pendente', v3: 'pendente' })
+
+    // realizada sem data: vale o início do vínculo
+    l.plano[1] = { ...l.plano[1], situacao: 'realizada', data_prevista: null }
+    const r2 = processar(paraRegras(l), new Date('2026-11-20T12:00:00Z'))
+    expect(r2.obrigacoes.filter(o => o.ciclo_id === '2026-10' && o.situacao === 'pendente').map(o => o.vinculo_id).sort()).toEqual(['v2', 'v3'])
   })
 
   it('escolhe o ciclo aberto mais recente e ordena o que falta fazer', () => {

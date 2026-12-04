@@ -110,10 +110,15 @@ export type Cadastro = {
   escolaPorChave: Record<string, Registro>; escolaPorId: Record<string, Registro>
   projetoPorChave: Record<string, Registro>; projetoPorId: Record<string, Registro>
   vinculoPorId: Record<string, Registro>; vinculoPorPar: Record<string, Registro>; conflitos: string[]
+  /** Formação do Espaço de Leitura no Plano, por escola|projeto: só cobra depois de realizada. */
+  formacaoPorPar: Record<string, { realizada: boolean; mes: string }>
 }
 
-export function montarCadastro(escolas: Registro[], projetos: Registro[], vinculos: Registro[]): Cadastro {
-  const cad: Cadastro = { escolaPorChave: {}, escolaPorId: {}, projetoPorChave: {}, projetoPorId: {}, vinculoPorId: {}, vinculoPorPar: {}, conflitos: [] }
+/** Item do Plano que liga a cobrança: formação (não sensibilização) que não foi cancelada. */
+const ehFormacao = (f: Registro) => /formacao/i.test(semAcento(String(f.tipo ?? ''))) && f.situacao !== 'cancelada'
+
+export function montarCadastro(escolas: Registro[], projetos: Registro[], vinculos: Registro[], formacoes: Registro[] = []): Cadastro {
+  const cad: Cadastro = { escolaPorChave: {}, escolaPorId: {}, projetoPorChave: {}, projetoPorId: {}, vinculoPorId: {}, vinculoPorPar: {}, conflitos: [], formacaoPorPar: {} }
   for (const e of escolas) {
     if (!e.escola_id) continue
     cad.escolaPorId[e.escola_id] = e
@@ -139,6 +144,13 @@ export function montarCadastro(escolas: Registro[], projetos: Registro[], vincul
     const par = v.escola_id + '|' + v.projeto_id
     if (cad.vinculoPorPar[par]) cad.conflitos.push(`vínculos repetidos para ${par}: ${cad.vinculoPorPar[par].vinculo_id}, ${v.vinculo_id}`)
     else cad.vinculoPorPar[par] = v
+  }
+  // Várias formações do mesmo par: vale a primeira realizada (o mês mais cedo com data)
+  for (const f of formacoes.filter(ehFormacao)) {
+    const par = f.escola_id + '|' + f.projeto_id, atual = cad.formacaoPorPar[par]
+    const realizada = f.situacao === 'realizada', mes = realizada ? String(f.data ?? '').slice(0, 7) : ''
+    if (!atual || (realizada && (!atual.realizada || (ehMesIso(mes) && (!ehMesIso(atual.mes) || mes < atual.mes)))))
+      cad.formacaoPorPar[par] = { realizada, mes: ehMesIso(mes) ? mes : '' }
   }
   return cad
 }
@@ -275,6 +287,9 @@ export function vinculoEsperado(v: Registro, mes: string, cad: Cadastro) {
   if (!ehSim(v.acompanhar)) return false
   if (ehMesIso(v.inicio) && mes < v.inicio) return false
   if (ehMesIso(v.fim) && mes > v.fim) return false
+  // Escola com formação no Plano: só é cobrada depois que a formação acontece (a partir do mês dela)
+  const formacao = cad.formacaoPorPar[v.escola_id + '|' + v.projeto_id]
+  if (formacao && (!formacao.realizada || (formacao.mes && mes < formacao.mes))) return false
   const escola = cad.escolaPorId[v.escola_id]
   if (!escola || /inativ/i.test(semAcento(escola.situacao))) return false
   const projeto = cad.projetoPorId[v.projeto_id]
@@ -393,9 +408,9 @@ export function versaoPorCiclo(fechamentos: Registro[]) {
  */
 export function processar(estado: {
   escolas: Registro[]; projetos: Registro[]; vinculos: Registro[]; ciclos: Registro[]
-  respostas: Registro[]; obrigacoes: Registro[]; contatos: Registro[]; fechamentos: Registro[]
+  respostas: Registro[]; obrigacoes: Registro[]; contatos: Registro[]; fechamentos: Registro[]; formacoes?: Registro[]
 }, agora: Date) {
-  const cad = montarCadastro(estado.escolas, estado.projetos, estado.vinculos)
+  const cad = montarCadastro(estado.escolas, estado.projetos, estado.vinculos, estado.formacoes)
   const respostas = estado.respostas
   for (const r of respostas) {
     if (r.situacao === SITUACAO_RESPOSTA.REMOVIDA) { r.vigente = false; continue }
