@@ -4,8 +4,22 @@ import { signOut } from '../login/actions'
 import RailNav from './RailNav'
 
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
-  const { email, name, isStaff } = await getStaff()
+  const { email, name, isStaff, indisponivel } = await getStaff()
   if (!email) redirect('/login')
+
+  if (indisponivel) {
+    return (
+      <main className="login">
+        <div className="login-card">
+          <h1>Quase lá</h1>
+          <p>Sua senha está certa, mas o banco de dados não respondeu a tempo. Espere alguns segundos e tente de novo.</p>
+          {/* link comum: recarrega a página inteira e refaz a conferência */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a className="btn btn-dark" href="/">Tentar de novo</a>
+        </div>
+      </main>
+    )
+  }
 
   if (!isStaff) {
     return (

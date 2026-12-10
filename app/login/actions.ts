@@ -2,6 +2,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { clientIp, withinRateLimit } from '@/lib/protect'
+import { mensagemDeLogin } from '@/lib/acesso'
 
 export type LoginState = { error?: string }
 
@@ -17,7 +18,10 @@ export async function signIn(_prev: LoginState, form: FormData): Promise<LoginSt
 
   const supabase = await createClient()
   const { error } = await supabase.auth.signInWithPassword({ email, password })
-  if (error) return { error: 'Usuário ou senha incorretos.' }
+  if (error) {
+    if (error.code !== 'invalid_credentials') console.error(`login: ${error.status ?? ''} ${error.code ?? ''} ${error.message}`)
+    return { error: mensagemDeLogin(error) }
+  }
   redirect('/')
 }
 

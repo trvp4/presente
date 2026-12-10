@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
+import { conferirEquipe } from '../acesso'
 import { cookieOptions } from './sessao'
 
 // Cliente com a sessão do gestor logado (respeita o RLS).
@@ -26,16 +27,19 @@ export async function createClient() {
 }
 
 // Retorna o e-mail do gestor se ele estiver logado e cadastrado na equipe.
+// indisponivel: o banco não respondeu se a pessoa é da equipe; o acesso continua fechado, mas a tela diz a verdade.
 export async function getStaff() {
   const supabase = await createClient()
   const { data } = await supabase.auth.getClaims()
   const email = data?.claims?.email as string | undefined
-  if (!email) return { supabase, email: null, name: null, isStaff: false }
-  const { data: isStaff } = await supabase.rpc('is_staff')
+  if (!email) return { supabase, email: null, name: null, isStaff: false, indisponivel: false }
+  const conferencia = await conferirEquipe(() => supabase.rpc('is_staff'))
+  const isStaff = conferencia.situacao === 'equipe'
+  if (conferencia.situacao === 'indisponivel') console.error(`login: não consegui conferir a equipe: ${conferencia.motivo}`)
   let name: string | null = null
-  if (isStaff === true) {
+  if (isStaff) {
     const { data } = await supabase.from('staff').select('name').eq('email', email.toLowerCase()).maybeSingle()
     name = data?.name ?? null
   }
-  return { supabase, email, name, isStaff: isStaff === true }
+  return { supabase, email, name, isStaff, indisponivel: conferencia.situacao === 'indisponivel' }
 }
