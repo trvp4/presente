@@ -541,3 +541,14 @@ h1,h2,h3{text-wrap:balance}
 .es-tbl td.n a{color:inherit;font-weight:700}
 @media (max-width:900px){.rs{grid-template-columns:1fr}.rs-lista{max-height:none;position:static}.rs-nums{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:420px){.rail{gap:4px}.rail-btn,.me{width:40px;height:40px}.rs-filtros input{min-width:0;width:100%}.rs-leitura{padding:18px 16px}}
+
+/* ---------- Central · para fazer agora ---------- */
+.tf{background:var(--surface);border-radius:26px;padding:22px 24px 8px}
+.tf ul{list-style:none;margin:0;padding:0}
+.tf li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:15px 0;border-top:1px solid var(--line)}
+.tf li i{width:10px;height:10px;border-radius:3px;background:var(--pink)}
+.tf li i.espacos{background:#B9B1D6}
+.tf li b{display:block;font-size:15px;letter-spacing:-.01em}
+.tf li small{display:block;color:var(--muted);font-size:13px;line-height:1.45;margin-top:3px}
+.door.curta{min-height:0}
+@media (max-width:720px){.tf{padding:18px 18px 4px}.tf li{grid-template-columns:auto minmax(0,1fr)}.tf li .btn{grid-column:2;justify-self:start}}
