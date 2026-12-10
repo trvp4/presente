@@ -2,6 +2,8 @@ import 'server-only'
 import { timingSafeEqual } from 'node:crypto'
 import { headers } from 'next/headers'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
+import { registrarFalha } from './alerta-registrar'
+import { lerEnvio } from './espacos/formulario'
 
 // Proteções do formulário público contra envios em massa.
 
@@ -53,4 +55,14 @@ export function formsAutorizado(req: Request) {
   const segredo = process.env.FORMS_SECRET
   const recebido = Buffer.from((req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, ''))
   return Boolean(segredo) && recebido.length === Buffer.byteLength(segredo!) && timingSafeEqual(recebido, Buffer.from(segredo!))
+}
+
+// Envio recusado por segredo errado: se tem o formato do script do Forms, avisa quem cuida do sistema
+// (foi assim que respostas ficaram semanas sem chegar). O limite por IP evita que um robô encha o registro.
+export async function recusarEnvio(req: Request, formulario: string) {
+  if (Number(req.headers.get('content-length') ?? 0) <= 1_000_000 && await withinRateLimit(`recusa:${await clientIp()}`, 'LOGIN_LIMITER')) {
+    const envio = lerEnvio(await req.json().catch(() => null))
+    if (envio.ok && envio.titulos.length) await registrarFalha('formulario_recusado', `${formulario}: segredo errado no script do Forms`)
+  }
+  return Response.json({ erro: 'não autorizado' }, { status: 401 })
 }

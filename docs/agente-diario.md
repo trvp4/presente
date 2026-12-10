@@ -1,6 +1,6 @@
-# Agente diário do Presente
+# Agente do Presente (semanal)
 
-Instruções para o agente que roda todo dia às 06:00 (horário de Brasília) numa rotina do Claude Code na nuvem,
+Instruções para o agente que roda toda segunda-feira às 06:00 (horário de Brasília) numa rotina do Claude Code na nuvem,
 com uma cópia deste repositório. Leia também o [AGENTS.md](../AGENTS.md) antes de mexer em qualquer coisa.
 
 ## O que você pode e o que não pode
@@ -22,9 +22,9 @@ Na dúvida, não mude: descreva no relato.
    `curl -s https://presente.presente.workers.dev/api/saude/resumo` (situação de cada verificação de hora em hora).
    Verificação em `atencao` ou `falha` costuma ser tarefa da Equipe (backup, documento, cobrança), não defeito de código:
    só trate como defeito se o código estiver errado.
-4. **Revisar o que mudou:** `git log --since="2 days ago" --stat` e leia as alterações recentes procurando defeitos
+4. **Revisar o que mudou:** `git log --since="8 days ago" --stat` e leia as alterações recentes procurando defeitos
    (regra de negócio errada, erro do banco ignorado, texto de interface errado, falta de teste em regra nova).
-5. **Corrigir no máximo 2 defeitos reais por dia**, os mais importantes. Para cada um:
+5. **Corrigir no máximo 2 defeitos reais por execução**, os mais importantes. Para cada um:
    - crie o ramo `agente/AAAA-MM-DD-descricao-curta` a partir do `main`;
    - escreva primeiro um teste em `tests/` que falha por causa do defeito (regra do AGENTS.md);
    - faça a menor correção que faz o teste passar; rode `npm test` e `npm run typecheck` de novo;

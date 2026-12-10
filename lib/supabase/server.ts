@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { conferirEquipe } from '../acesso'
+import { registrarFalha } from '../alerta-registrar'
 import { cookieOptions } from './sessao'
 
 // Cliente com a sessão do gestor logado (respeita o RLS).
@@ -35,7 +36,10 @@ export async function getStaff() {
   if (!email) return { supabase, email: null, name: null, isStaff: false, indisponivel: false }
   const conferencia = await conferirEquipe(() => supabase.rpc('is_staff'))
   const isStaff = conferencia.situacao === 'equipe'
-  if (conferencia.situacao === 'indisponivel') console.error(`login: não consegui conferir a equipe: ${conferencia.motivo}`)
+  if (conferencia.situacao === 'indisponivel') {
+    console.error(`login: não consegui conferir a equipe: ${conferencia.motivo}`)
+    await registrarFalha('login_indisponivel', conferencia.motivo)
+  }
   let name: string | null = null
   if (isStaff) {
     const { data } = await supabase.from('staff').select('name').eq('email', email.toLowerCase()).maybeSingle()

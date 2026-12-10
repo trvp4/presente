@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { clientIp, withinRateLimit } from '@/lib/protect'
 import { mensagemDeLogin } from '@/lib/acesso'
+import { registrarFalha } from '@/lib/alerta-registrar'
 
 export type LoginState = { error?: string }
 
@@ -20,6 +21,8 @@ export async function signIn(_prev: LoginState, form: FormData): Promise<LoginSt
   const { error } = await supabase.auth.signInWithPassword({ email, password })
   if (error) {
     if (error.code !== 'invalid_credentials') console.error(`login: ${error.status ?? ''} ${error.code ?? ''} ${error.message}`)
+    // serviço de login fora do ar (sem resposta ou 5xx); erro de digitação não avisa ninguém
+    if (!error.status || error.status >= 500) await registrarFalha('login_indisponivel', `serviço de login: ${error.status ?? 'sem resposta'} ${error.code ?? ''}`)
     return { error: mensagemDeLogin(error) }
   }
   redirect('/')
