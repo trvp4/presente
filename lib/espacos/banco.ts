@@ -8,6 +8,7 @@ import { chaveEscola, listaPipe } from './normalizacao'
 export type Linhas = {
   schools: Registro[]; projects: Registro[]; vinculos: Registro[]; ciclos: Registro[]
   respostas: Registro[]; dispensas: Registro[]; contatos: Registro[]; fechamentos: Registro[]
+  plano?: Registro[] // plano_capacitacoes: a formação realizada liga a cobrança do vínculo
 }
 
 // null do banco vira '' (as regras tratam vazio como texto vazio, como na planilha)
@@ -15,7 +16,7 @@ const semNulos = (r: Registro) => Object.fromEntries(Object.entries(r).map(([k, 
 export const idObrigacao = (ciclo: string, vinculo: string) => ciclo + '|' + vinculo
 
 /** Linhas do banco → estado que processar() entende. Função pura. */
-type Estado = Record<'escolas' | 'projetos' | 'vinculos' | 'ciclos' | 'respostas' | 'obrigacoes' | 'contatos' | 'fechamentos', Registro[]>
+type Estado = Record<'escolas' | 'projetos' | 'vinculos' | 'ciclos' | 'respostas' | 'obrigacoes' | 'contatos' | 'fechamentos' | 'formacoes', Registro[]>
 
 export function paraRegras(b: Linhas): Estado {
   return {
@@ -30,6 +31,7 @@ export function paraRegras(b: Linhas): Estado {
     obrigacoes: b.dispensas.map(d => ({ obrigacao_id: idObrigacao(d.ciclo_id, d.vinculo_id), ciclo_id: d.ciclo_id, vinculo_id: d.vinculo_id, dispensa: 'sim', motivo_dispensa: d.motivo })),
     contatos: b.contatos.map(c => ({ ...semNulos(c), obrigacao_id: idObrigacao(c.ciclo_id, c.vinculo_id), data: new Date(c.data) })),
     fechamentos: b.fechamentos.map(f => ({ ...f })),
+    formacoes: (b.plano ?? []).map(p => ({ escola_id: p.school_id, projeto_id: p.project_id, tipo: p.tipo ?? '', situacao: p.situacao, data: p.data_realizada || p.data_prevista || '' })),
   }
 }
 
@@ -51,11 +53,11 @@ export async function carregarEspacos(supabase: SupabaseClient, agora = new Date
     return (data ?? []) as Registro[]
   }
   // ponytail: tudo em memória (dezenas de escolas, centenas de respostas); paginar se passar de ~1000 linhas por tabela
-  const [schools, projects, vinculos, ciclos, respostas, dispensas, contatos, fechamentos] = await Promise.all([
+  const [schools, projects, vinculos, ciclos, respostas, dispensas, contatos, fechamentos, plano] = await Promise.all([
     ler('schools', 'nome'), ler('projects', 'name'), ler('el_vinculos'), ler('el_ciclos', 'id'), ler('el_respostas'),
-    ler('el_dispensas'), ler('el_contatos', 'data'), ler('el_fechamentos'),
+    ler('el_dispensas'), ler('el_contatos', 'data'), ler('el_fechamentos'), ler('plano_capacitacoes'),
   ])
-  const estado = paraRegras({ schools, projects, vinculos, ciclos, respostas, dispensas, contatos, fechamentos })
+  const estado = paraRegras({ schools, projects, vinculos, ciclos, respostas, dispensas, contatos, fechamentos, plano })
   const r = processar(estado, agora)
   // Ciclo encerrado cujo resultado mudou ganha versão nova; unique(ciclo_id, versao) evita duplicar se duas telas abrirem juntas
   if (r.novosFechamentos.length) {

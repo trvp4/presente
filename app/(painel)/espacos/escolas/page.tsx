@@ -48,7 +48,14 @@ export default async function Escolas() {
                   <td>{d.projeto}</td>
                   <td>{d.patrocinador || '—'}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
-                    {v.acompanhar !== true ? 'a confirmar (sem cobrança)' : `${ehMesIso(v.inicio) ? rotuloMes(v.inicio) : 'sempre'}${ehMesIso(v.fim) ? ` a ${rotuloMes(v.fim)}` : ' em diante'}`}
+                    {(() => {
+                      if (v.acompanhar !== true) return 'a confirmar (sem cobrança)'
+                      // formação no Plano: a cobrança começa no mês em que ela foi realizada
+                      const f = es.cadastro.formacaoPorPar[v.escola_id + '|' + v.projeto_id]
+                      if (f && !f.realizada) return 'aguarda a formação (Plano)'
+                      const desde = f?.mes && (!ehMesIso(v.inicio) || f.mes > v.inicio) ? f.mes : v.inicio
+                      return `${ehMesIso(desde) ? rotuloMes(desde) : 'sempre'}${ehMesIso(v.fim) ? ` a ${rotuloMes(v.fim)}` : ' em diante'}`
+                    })()}
                   </td>
                   <td className="n">{respostasPor.get(v.vinculo_id) ? <Link href={`/espacos/respostas?vinculo=${v.vinculo_id}`} title="Ver as respostas desta escola">{respostasPor.get(v.vinculo_id)}</Link> : 0}</td>
                   <td style={{ textAlign: 'right' }}>{v.acompanhar === true ? <EncerrarAcompanhamento vinculo={v.vinculo_id} encerrado={encerrado} /> : <AtivarAcompanhamento vinculo={v.vinculo_id} />}</td>
