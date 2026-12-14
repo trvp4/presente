@@ -61,6 +61,15 @@ export default async function Mes({ searchParams }: { searchParams: Promise<{ ci
         </p>
       )}
 
+      {/* resposta com nome de escola não reconhecido fica sem escola: a escola aparece aqui como pendente até a revisão */}
+      {es.revisao.length > 0 && abertas.some(o => o.situacao === 'pendente') && (
+        <p className="es-note" role="note">
+          <b>{es.revisao.length === 1 ? '1 resposta espera' : `${es.revisao.length} respostas esperam`} revisão.</b>{' '}
+          {es.revisao.length === 1 ? 'Ela pode ser' : 'Alguma pode ser'} de uma escola que aparece abaixo como pendente: confira antes de cobrar.{' '}
+          <Link href="/espacos/revisao">Revisar agora</Link>
+        </p>
+      )}
+
       <section>
         <div className="sec-title">
           <h2>Quem falta responder</h2>

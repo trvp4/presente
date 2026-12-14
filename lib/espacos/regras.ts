@@ -156,12 +156,35 @@ export function montarCadastro(escolas: Registro[], projetos: Registro[], vincul
 }
 
 // Resposta → campos derivados (vínculo, mês, números, situação)
+/**
+ * Nome um pouco diferente do cadastro ("Cooperativa Agrária Agroindustrial" × "Cooperativa Agrária"): vale se,
+ * entre as escolas dos projetos informados, só uma tiver um nome que contém o outro (palavras inteiras, 2 ou mais).
+ */
+function escolaDeNomeParecido(r: Registro, cad: Cadastro, projetos: Registro[]) {
+  const informado = chaveEscola(r.escola_informada)
+  const ids = new Set(projetos.map(p => p.projeto_id))
+  const contem = (a: string, b: string) => b.split(' ').length >= 2 && ` ${a} `.includes(` ${b} `)
+  const achadas = new Map<string, Registro>()
+  for (const v of Object.values(cad.vinculoPorId)) {
+    const e = cad.escolaPorId[v.escola_id]
+    if (!e || !ids.has(v.projeto_id)) continue
+    if ([e.nome, ...listaPipe(e.apelidos)].map(chaveEscola).some(k => k && (contem(informado, k) || contem(k, informado)))) achadas.set(e.escola_id, e)
+  }
+  return achadas.size === 1 ? [...achadas.values()][0] : undefined
+}
+
 export function identificarVinculo(r: Registro, cad: Cadastro) {
-  const escola = cad.escolaPorChave[chaveEscola(r.escola_informada)]
+  let escola: Registro | undefined = cad.escolaPorChave[chaveEscola(r.escola_informada)]
   let projeto = cad.projetoPorChave[chaveTexto(r.projeto_informado)]
   // formulário novo: "Cantos de Leitura" + ano de edição "2027" → "Cantos de Leitura 2027"
   const ano = String(r.ano_edicao ?? '').match(/\b20\d{2}\b/)?.[0]
   if (!projeto && ano) projeto = cad.projetoPorChave[chaveTexto(`${r.projeto_informado} ${ano}`)]
+  if (!escola) {
+    // o projeto exato e as edições dele ("Biblioteca Futuro" → também "Biblioteca Futuro 4.0", "… 2026")
+    const k = chaveTexto(r.projeto_informado)
+    const edicoes = k ? Object.values(cad.projetoPorId).filter(p => (chaveTexto(p.nome) + ' ').startsWith(k + ' ')) : []
+    escola = escolaDeNomeParecido(r, cad, projeto ? [projeto, ...edicoes] : edicoes)
+  }
   if (!escola) return { vinculo: '', motivo: `escola não identificada: "${String(r.escola_informada).trim()}"` }
   // sem projeto, ou com um projeto em que a escola não está (ex.: "Biblioteca Futuro" geral, escola no "Biblioteca Futuro 4.0")
   if (!projeto || !cad.vinculoPorPar[escola.escola_id + '|' + projeto.projeto_id]) {

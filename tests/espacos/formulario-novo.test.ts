@@ -155,6 +155,46 @@ describe('Formulário novo · resposta no ciclo', () => {
     expect(resposta(e, 'EMEF Pedro Bandeira').vinculo_id).toBe('V40')
   })
 
+  describe('nome da escola um pouco diferente do cadastro', () => {
+    const comImpacta = (...nomes: string[]) => {
+      const e = cenarioBase()
+      e.projetos.push({ projeto_id: 'PI', nome: 'Impacta Lab 2026/2027', nomes_no_formulario: 'ImpactaLab 2026 | ImpactaLab 2027', ativo: 'sim' })
+      nomes.forEach((nome, i) => {
+        e.escolas.push({ escola_id: `EI${i}`, nome, apelidos: '', municipio: 'Guarapuava', uf: 'PR', situacao: 'ativa' })
+        e.vinculos.push({ vinculo_id: `VI${i}`, escola_id: `EI${i}`, projeto_id: 'PI', patrocinador: 'Patrocinador Z', inicio: '2026-01', fim: '', acompanhar: 'sim' })
+      })
+      return e
+    }
+    const ligar = (e: ReturnType<typeof cenarioBase>, escola: string, projeto = 'ImpactaLab') => {
+      enviarNovo(e, { quando: '2026-09-05T09:00:00-03:00', escola, mes: 'Agosto', projeto })
+      sincronizar(e)
+      return resposta(e, escola)
+    }
+
+    it('nome mais longo que o do cadastro, no mesmo projeto: liga sozinho', () => {
+      expect(ligar(comImpacta('Cooperativa Agrária', 'Cooperativa Cotrijal'), 'Cooperativa Agrária Agroindustrial ').vinculo_id).toBe('VI0')
+    })
+
+    it('nome mais curto que o do cadastro, no mesmo projeto: liga sozinho', () => {
+      expect(ligar(comImpacta('EMEF Silvio Silveira Mello Filho'), 'EMEF SÍLVIO SILVEIRA').vinculo_id).toBe('VI0')
+    })
+
+    it('duas escolas possíveis no projeto: continua na revisão', () => {
+      const r = ligar(comImpacta('EMEF Silvio Silveira Mello Filho', 'EMEF Silvio Silveira Neto'), 'EMEF Silvio Silveira')
+      expect([r.situacao, r.vinculo_id]).toEqual(['em revisão', ''])
+    })
+
+    it('escola parecida, mas de outro projeto: continua na revisão', () => {
+      const e = comImpacta('Cooperativa Cotrijal')
+      e.escolas.push({ escola_id: 'EX', nome: 'Cooperativa Agrária', apelidos: '', municipio: 'Guarapuava', uf: 'PR', situacao: 'ativa' })
+      expect(ligar(e, 'Cooperativa Agrária Agroindustrial').situacao).toBe('em revisão')
+    })
+
+    it('trecho curto demais não basta (uma palavra só)', () => {
+      expect(ligar(comImpacta('Cooperativa Agrária'), 'Cooperativa').situacao).toBe('em revisão')
+    })
+  })
+
   it('o ano de edição desempata a escola que está no mesmo projeto em dois anos', () => {
     const e = cenarioBase()
     e.projetos.push({ projeto_id: 'P26', nome: 'Cantos de Leitura - 2026', nomes_no_formulario: '', ativo: 'sim' })
